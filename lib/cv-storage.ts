@@ -2,19 +2,26 @@
 import { Types } from "mongoose";
 import { getCVBucket } from "@/lib/gridfs";
 
+export class CVValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CVValidationError";
+  }
+}
+
 const MAX_CV_SIZE = 5 * 1024 * 1024;
 
 export async function saveCVToMongoDB(file: File) {
   if (!file || file.size === 0) {
-    throw new Error("Please select a CV file");
+    throw new CVValidationError("Please select a CV file");
   }
 
   if (file.size > MAX_CV_SIZE) {
-    throw new Error("CV file must be smaller than 5 MB");
+    throw new CVValidationError("CV file must not exceed 5 MB");
   }
 
   if (!file.name.toLowerCase().endsWith(".pdf")) {
-    throw new Error("Only PDF CV files are allowed");
+    throw new CVValidationError("Only PDF CV files are allowed");
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
@@ -23,7 +30,7 @@ export async function saveCVToMongoDB(file: File) {
   const signature = buffer.subarray(0, 5).toString("ascii");
 
   if (signature !== "%PDF-") {
-    throw new Error("Invalid PDF file");
+    throw new CVValidationError("Invalid PDF file");
   }
 
   const bucket = await getCVBucket();

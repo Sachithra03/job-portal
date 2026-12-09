@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { connectDB } from "@/lib/db";
 import Job from "@/models/Job";
+import User from "@/models/User";
 
 import {
     AUTH_COOKIE_NAME,
@@ -186,6 +187,22 @@ export async function POST(request: NextRequest) {
 
         await connectDB();
 
+        // Verify company account
+        const company = await User.findOne({
+            _id: auth.userId,
+            role: "company",
+        }).select("_id");
+
+        if (!company) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "Company account is not authorized",
+                },
+                { status: 403 }
+            );
+        }
+
         //  Create job
         const job = await Job.create({
             ...validation.data,
@@ -331,10 +348,16 @@ export async function GET(request: NextRequest) {
         //  Pagination
         const skip = (page - 1) * limit;
 
-        // 7. Fetch jobs and total count
+        // Fetch jobs and total count
+
+        // Fetch jobs and total count
         const [jobs, total] = await Promise.all([
             Job.find(filter)
-                .populate("company", "name companyName")
+                .populate({
+                    path: "company",
+                    select: "name companyName",
+                    model: User,
+                })
                 .sort(sortOptions)
                 .skip(skip)
                 .limit(limit)
@@ -342,6 +365,7 @@ export async function GET(request: NextRequest) {
 
             Job.countDocuments(filter),
         ]);
+
 
         //  Calculate pagination details
         const totalPages = Math.ceil(total / limit);

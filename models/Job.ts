@@ -8,7 +8,7 @@ export type JobType =
     | "contract";
 
 //Job Status
-export type JobStatus = "active" | "closed";
+export type JobStatus = "active" | "closed" | "deleted";
 
 //Job data Structure
 export interface IJob {
@@ -77,7 +77,7 @@ const jobSchema = new Schema<IJob>(
 
         status: {
             type: String,
-            enum: ["active", "closed"],
+            enum: ["active", "closed", "deleted"],
             default: "active",
         },
     },
