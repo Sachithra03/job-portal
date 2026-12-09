@@ -1,52 +1,60 @@
+
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { AuthUser } from "@/types/auth";
-import { stat } from "fs";
 
-export type AuthStatus = 
-    | "idle"
-    | "loading"
-    | "authenticated"
-    | "unauthenticated";
+// Authentication status
+export type AuthStatus =
+  | "idle"
+  | "loading"
+  | "authenticated"
+  | "unauthenticated"
+  | "error";
 
-//auth status structure
+// Auth state structure
 interface AuthState {
-    user: AuthUser | null;
-    status: AuthStatus;
+  user: AuthUser | null;
+  status: AuthStatus;
 }
 
-//initial state
+// Initial state
 const initialState: AuthState = {
-    user: null,
-    status: "idle",
+  user: null,
+  status: "loading",
 };
 
-//create Auth Slice
+// Create Auth Slice
 const authSlice = createSlice({
-    name: "auth",
-    initialState,
+  name: "auth",
+  initialState,
 
-    reducers: {
-        setAuthLoading: (state) => {
-            state.status = "loading";
-        },
-
-        setUser: (state, action: PayloadAction<AuthUser>) => {
-             state.user = action.payload;
-             state.status = "authenticated";
-        },
-
-        clearUser: (state) => {
-            state.user = null;
-            state.status = "unauthenticated";
-        },
+  reducers: {
+    setAuthLoading: (state) => {
+      state.status = "loading";
     },
+
+    setUser: (state, action: PayloadAction<AuthUser>) => {
+      state.user = action.payload;
+      state.status = "authenticated";
+    },
+
+    clearUser: (state) => {
+      state.user = null;
+      state.status = "unauthenticated";
+    },
+
+    setAuthError: (state) => {
+      state.user = null;
+      state.status = "error";
+    },
+  },
 });
 
 // Export actions
 export const {
-    setAuthLoading,
-    setUser,
-    clearUser
+  setAuthLoading,
+  setUser,
+  clearUser,
+  setAuthError,
 } = authSlice.actions;
 
 // Export reducer
