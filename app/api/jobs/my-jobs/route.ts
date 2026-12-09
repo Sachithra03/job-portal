@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { z } from "zod";
 
 import { connectDB } from "@/lib/db";
@@ -28,6 +28,7 @@ function escapeRegex(value: string): string {
 
 // Get company's own jobs
 export async function GET(request: NextRequest) {
+    await connection();
     try {
         const token = request.cookies.get(
             AUTH_COOKIE_NAME
