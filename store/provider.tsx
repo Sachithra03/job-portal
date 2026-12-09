@@ -1,25 +1,20 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useState } from "react";
 import { Provider } from "react-redux";
-
 import { makeStore, type AppStore } from "./index";
 import AuthInitializer from "@/components/auth/AuthInitializer";
 
 export default function StoreProvider({
   children,
 }: {
-  children: ReactNode;
+  children: React.ReactNode;
 }) {
-  const storeRef = useRef<AppStore | null>(null);
-
-  if (!storeRef.current) {
-    storeRef.current = makeStore();
-  }
+  const [store] = useState<AppStore>(() => makeStore());
 
   return (
-    <Provider store={storeRef.current}>
-        <AuthInitializer />
+    <Provider store={store}>
+      <AuthInitializer />
       {children}
     </Provider>
   );

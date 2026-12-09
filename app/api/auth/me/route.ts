@@ -1,5 +1,4 @@
-
-import { NextResponse } from "next/server";
+import { NextResponse, connection } from "next/server";
 import { cookies } from "next/headers";
 
 import { connectDB } from "@/lib/db";
@@ -39,20 +38,23 @@ function unauthorizedResponse() {
 
 // GET /api/auth/me
 export async function GET() {
+
+  await connection();
+
   try {
-    //  Read cookies
+    // Read cookies
     const cookieStore = await cookies();
 
     const token = cookieStore.get(
       AUTH_COOKIE_NAME
     )?.value;
 
-    //  Check whether token exists
+    // Check whether token exists
     if (!token) {
       return unauthorizedResponse();
     }
 
-    //  Verify JWT token
+    // Verify JWT token
     const session = await verifyAuthToken(token);
 
     if (!session) {
@@ -61,7 +63,7 @@ export async function GET() {
 
     await connectDB();
 
-    //  Find authenticated user
+    // Find authenticated user
     const user = await User.findById(
       session.userId
     ).select("_id name email role companyName");
@@ -70,12 +72,12 @@ export async function GET() {
       return unauthorizedResponse();
     }
 
-    //  Check current database role
+    // Check current database role
     if (user.role !== session.role) {
       return unauthorizedResponse();
     }
 
-    //  Prepare safe user data
+    // Prepare safe user data
     const safeUser = {
       id: user._id.toString(),
       name: user.name,
@@ -86,7 +88,7 @@ export async function GET() {
         : {}),
     };
 
-    //  Return authenticated user
+    // Return authenticated user
     return NextResponse.json(
       {
         success: true,
