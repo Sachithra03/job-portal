@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse, connection} from "next/server";
+import { NextRequest, NextResponse, connection } from "next/server";
 import { z } from "zod";
 
 import { connectDB } from "@/lib/db";
@@ -18,6 +18,8 @@ const querySchema = z.object({
     "Invalid job ID"
   ).optional(),
 
+  search: z.string().trim().max(100).optional(),
+
   status: z.enum([
     "pending",
     "reviewed",
@@ -30,10 +32,17 @@ const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(10),
 });
 
+// Escape special regex characters
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 // Get company applicants
 export async function GET(request: NextRequest) {
-    await connection();
+  await connection();
+
   try {
+    // Get authentication token
     const token = request.cookies.get(
       AUTH_COOKIE_NAME
     )?.value;
@@ -52,6 +61,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Check company role
     if (auth.role !== "company") {
       return NextResponse.json(
         {
@@ -62,11 +72,12 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    // Validate query parameters
+    // Read query parameters
     const params = request.nextUrl.searchParams;
 
     const validation = querySchema.safeParse({
       jobId: params.get("jobId") || undefined,
+      search: params.get("search") || undefined,
       status: params.get("status") || undefined,
       page: params.get("page") ?? undefined,
       limit: params.get("limit") ?? undefined,
@@ -88,6 +99,7 @@ export async function GET(request: NextRequest) {
 
     const {
       jobId,
+      search,
       status,
       page,
       limit,
@@ -111,7 +123,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    //  Find jobs owned by the company
+    // Find jobs owned by the company
     const companyJobs = await Job.find({
       company: auth.userId,
       ...(jobId ? { _id: jobId } : {}),
@@ -119,7 +131,7 @@ export async function GET(request: NextRequest) {
       .select("_id")
       .lean();
 
-    // Check ownership when a specific job is requested
+    // Check job ownership
     if (jobId && companyJobs.length === 0) {
       return NextResponse.json(
         {
@@ -135,8 +147,30 @@ export async function GET(request: NextRequest) {
       (job) => job._id
     );
 
+    // Application filter type
+    type ApplicationFilter = {
+      job: {
+        $in: typeof jobIds;
+      };
+
+      status?: NonNullable<typeof status>;
+
+      $or?: Array<
+        | {
+            candidate: {
+              $in: typeof jobIds;
+            };
+          }
+        | {
+            job: {
+              $in: typeof jobIds;
+            };
+          }
+      >;
+    };
+
     // Build application filter
-    const filter = {
+    const filter: ApplicationFilter = {
       job: {
         $in: jobIds,
       },
@@ -144,11 +178,70 @@ export async function GET(request: NextRequest) {
       ...(status ? { status } : {}),
     };
 
+    // Search candidates and job titles
+    if (search) {
+      const searchRegex = new RegExp(
+        escapeRegex(search),
+        "i"
+      );
+
+      const [
+        matchingCandidates,
+        matchingJobs,
+      ] = await Promise.all([
+
+        // Search candidate name and email
+        User.find({
+          role: "candidate",
+          $or: [
+            { name: searchRegex },
+            { email: searchRegex },
+          ],
+        })
+          .select("_id")
+          .lean(),
+
+        // Search company job titles
+        Job.find({
+          company: auth.userId,
+          title: searchRegex,
+        })
+          .select("_id")
+          .lean(),
+
+      ]);
+
+      // Extract matching candidate IDs
+      const candidateIds = matchingCandidates.map(
+        (candidate) => candidate._id
+      );
+
+      // Extract matching job IDs
+      const matchingJobIds = matchingJobs.map(
+        (job) => job._id
+      );
+
+      // Match candidate OR job title
+      filter.$or = [
+        {
+          candidate: {
+            $in: candidateIds,
+          },
+        },
+        {
+          job: {
+            $in: matchingJobIds,
+          },
+        },
+      ];
+    }
+
     // Pagination
     const skip = (page - 1) * limit;
 
-    //  Retrieve applications and total count
+    // Retrieve applications and total count
     const [applications, total] = await Promise.all([
+
       Application.find(filter)
         .select(
           "job candidate status coverLetter cvFileName cvMimeType cvSize createdAt updatedAt"
@@ -169,11 +262,13 @@ export async function GET(request: NextRequest) {
         .lean(),
 
       Application.countDocuments(filter),
+
     ]);
 
-    //  Calculate pagination details
+    // Calculate pagination
     const totalPages = Math.ceil(total / limit);
 
+    // Return response
     return NextResponse.json(
       {
         success: true,
