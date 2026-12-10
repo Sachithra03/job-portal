@@ -41,3 +41,48 @@ export interface CreateJobResponse {
   message: string;
   job: Job;
 }
+
+
+// Company Jobs Query Parameters
+export interface CompanyJobsQuery {
+  search?: string;
+  status?: JobStatus;
+  page?: number;
+  limit?: number;
+}
+
+// Pagination Structure
+export interface JobPagination {
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+}
+
+// Get Company Jobs API Response
+export interface CompanyJobsResponse {
+  success: boolean;
+  message: string;
+  jobs: Job[];
+  pagination: JobPagination;
+}
+
+// Update Job Request Data
+export type UpdateJobInput = Partial<CreateJobInput> & {
+  status?: JobStatus;
+};
+
+// Update Job API Response
+export interface UpdateJobResponse {
+  success: boolean;
+  message: string;
+  job: Job;
+}
+
+// Delete Job API Response
+export interface DeleteJobResponse {
+  success: boolean;
+  message: string;
+}
