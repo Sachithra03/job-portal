@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import axios from "axios";
 
@@ -137,11 +138,17 @@ export default function LoginForm() {
             {isLoading ? "Signing in..." : "Sign In"}
           </Button>
 
-        </form>
+          <p className="text-center text-sm text-muted-foreground">
+            Don&apos;t have an account?{" "}
+            <Link
+              href="/register"
+              className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
+            >
+              Register here
+            </Link>
+          </p>
 
-        <p className="text-center text-sm text-muted-foreground">
-          Welcome to our Job Portal
-        </p>
+        </form>
 
       </div>
     </main>

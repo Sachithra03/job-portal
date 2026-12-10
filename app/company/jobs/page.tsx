@@ -14,6 +14,7 @@ import {
     X,
     Pencil,
     Trash2,
+    Power,
 } from "lucide-react";
 
 import {
@@ -88,6 +89,11 @@ const statusStyles: Record<JobStatus, string> = {
 
     closed:
         "border-muted bg-muted text-muted-foreground",
+};
+
+const statusLabels: Record<JobStatus, string> = {
+    active: "Active",
+    closed: "Inactive",
 };
 
 // Format salary
@@ -170,6 +176,9 @@ export default function CompanyJobsPage() {
 
     const [refreshKey, setRefreshKey] = useState(0);
 
+    const [statusMessage, setStatusMessage] =
+        useState<string | null>(null);
+
     // Selected Job for Editing
     const [selectedJob, setSelectedJob] =
         useState<Job | null>(null);
@@ -241,6 +250,7 @@ export default function CompanyJobsPage() {
         ) {
             setStatusFilter(value);
             setPage(1);
+            setStatusMessage(null);
         }
     }
 
@@ -248,10 +258,51 @@ export default function CompanyJobsPage() {
     function handleOpenEdit(job: Job) {
 
         dispatch(resetUpdateJobStatus());
+        setStatusMessage(null);
 
         setSelectedJob(job);
 
         setIsEditDialogOpen(true);
+    }
+
+    // Toggle visibility without deleting the job or its applications.
+    async function handleToggleJobStatus(job: Job) {
+        if (updateStatus === "loading") return;
+
+        const nextStatus: JobStatus =
+            job.status === "active" ? "closed" : "active";
+
+        setStatusMessage(null);
+
+        const result = await dispatch(
+            updateJob({
+                jobId: job._id,
+                data: {
+                    status: nextStatus,
+                },
+            })
+        );
+
+        if (updateJob.fulfilled.match(result)) {
+            setStatusMessage(
+                nextStatus === "active"
+                    ? "Job activated successfully."
+                    : "Job deactivated successfully."
+            );
+
+            dispatch(resetUpdateJobStatus());
+
+            // Remove a toggled job from a filtered page when needed.
+            if (
+                statusFilter !== "all" &&
+                jobs.length === 1 &&
+                page > 1
+            ) {
+                setPage((previous) => Math.max(1, previous - 1));
+            } else {
+                handleRefresh();
+            }
+        }
     }
 
     // Handle Edit Dialog Close
@@ -286,6 +337,7 @@ export default function CompanyJobsPage() {
     function handleOpenDelete(job: Job) {
 
         dispatch(resetDeleteJobStatus());
+        setStatusMessage(null);
 
         setSelectedJobToDelete(job);
 
@@ -377,6 +429,21 @@ export default function CompanyJobsPage() {
                 </div>
 
             </div>
+
+            {statusMessage && (
+                <p
+                    className="text-sm text-green-700 dark:text-green-400"
+                    role="status"
+                >
+                    {statusMessage}
+                </p>
+            )}
+
+            {updateError && !isEditDialogOpen && (
+                <p className="text-sm text-destructive" role="alert">
+                    {updateError}
+                </p>
+            )}
 
             {/* Search and Filter */}
             <Card>
@@ -578,7 +645,7 @@ export default function CompanyJobsPage() {
 
                                             <TableHead>Status</TableHead>
 
-                                            <TableHead > Actions </TableHead>
+                                            <TableHead className="text-center"> Actions </TableHead>
 
                                         </TableRow>
                                     </TableHeader>
@@ -622,7 +689,7 @@ export default function CompanyJobsPage() {
                                                         className={statusStyles[job.status]}
                                                     >
                                                         <span className="capitalize">
-                                                            {job.status}
+                                                            {statusLabels[job.status]}
                                                         </span>
                                                     </Badge>
 
@@ -632,11 +699,27 @@ export default function CompanyJobsPage() {
                                                 <TableCell>
                                                     <div className="flex items-center justify-end gap-2">
 
+                                                        {/* Toggle Status Button */}
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            onClick={() =>
+                                                                void handleToggleJobStatus(job)
+                                                            }
+                                                            disabled={updateStatus === "loading"}
+                                                        >
+                                                            <Power className="mr-1 h-4 w-4" />
+                                                            {job.status === "active"
+                                                                ? "Deactivate"
+                                                                : "Activate"}
+                                                        </Button>
+
                                                         {/* Edit Button */}
                                                         <Button
                                                             variant="outline"
                                                             size="sm"
                                                             onClick={() => handleOpenEdit(job)}
+                                                            disabled={updateStatus === "loading"}
                                                         >
                                                             <Pencil className="mr-1 h-4 w-4" />
                                                             Edit

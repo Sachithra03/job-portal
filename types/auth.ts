@@ -7,3 +7,26 @@ export interface AuthUser{
     role: UserRole;
     companyName?: string;
 }
+
+export interface RegisterInput {
+    name: string;
+    email: string;
+    password: string;
+    role: UserRole;
+    companyName?: string;
+}
+
+export interface RegisterResponse {
+    success: boolean;
+    message: string;
+    user: AuthUser;
+}
+
+export interface RegisterErrorResponse {
+    success?: boolean;
+    message?: string;
+    errors?: {
+        field: string;
+        message: string;
+    }[];
+}
