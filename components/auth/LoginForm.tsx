@@ -38,7 +38,7 @@ export default function LoginForm() {
     setError("");
 
     try {
-      // 1. Call Login API
+      // Call Login API
       const response = await api.post<LoginResponse>(
         "/auth/login",
         {
@@ -47,13 +47,13 @@ export default function LoginForm() {
         }
       );
 
-      // 2. Get authenticated user
+      //  Get authenticated user
       const user = response.data.user;
 
-      // 3. Update Redux Store
+      // Update Redux Store
       dispatch(setUser(user));
 
-      // 4. Redirect according to user role
+      //  Redirect according to user role
       if (user.role === "candidate") {
         router.replace("/candidate/dashboard");
       } else {
