@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse, connection } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 
 import { connectDB } from "@/lib/db";
@@ -27,16 +27,17 @@ const querySchema = z.object({
 
 // Get candidate's own applications
 export async function GET(request: NextRequest) {
-    await connection();
+  // Get authentication token
+  const token = request.cookies.get(
+    AUTH_COOKIE_NAME
+  )?.value;
   try {
-    const token = request.cookies.get(
-      AUTH_COOKIE_NAME
-    )?.value;
 
     const auth = token
       ? await verifyAuthToken(token)
       : null;
 
+    // Check authentication
     if (!auth) {
       return NextResponse.json(
         {
@@ -47,6 +48,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    // Check candidate role
     if (auth.role !== "candidate") {
       return NextResponse.json(
         {
@@ -57,7 +59,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    //  Validate query parameters
+    // Validate query parameters
     const params = request.nextUrl.searchParams;
 
     const validation = querySchema.safeParse({
@@ -80,11 +82,15 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const { status, page, limit } = validation.data;
+    const {
+      status,
+      page,
+      limit,
+    } = validation.data;
 
     await connectDB();
 
-    //  Verify candidate account
+    // Verify candidate account
     const candidate = await User.findOne({
       _id: auth.userId,
       role: "candidate",
@@ -100,17 +106,32 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    //  ownership verification
-    const filter = {
+    // Build base application filter
+    const baseFilter = {
       candidate: auth.userId,
+    };
+
+    // Apply status filter
+    const filter = {
+      ...baseFilter,
       ...(status ? { status } : {}),
     };
 
-    //  Pagination
+    // Pagination
     const skip = (page - 1) * limit;
 
-    //  Retrieve applications and total count
-    const [applications, total] = await Promise.all([
+    // Retrieve applications, pagination and statistics
+    const [
+      applications,
+      total,
+      totalApplications,
+      pendingCount,
+      reviewedCount,
+      shortlistedCount,
+      rejectedCount,
+    ] = await Promise.all([
+
+      // Get candidate applications
       Application.find(filter)
         .select(
           "job status coverLetter cvFileName cvMimeType cvSize createdAt updatedAt"
@@ -131,18 +152,50 @@ export async function GET(request: NextRequest) {
         .limit(limit)
         .lean(),
 
+      // Total applications matching current filter
       Application.countDocuments(filter),
+
+      // Total applications regardless of status
+      Application.countDocuments(baseFilter),
+
+      // Pending applications
+      Application.countDocuments({
+        ...baseFilter,
+        status: "pending",
+      }),
+
+      // Reviewed applications
+      Application.countDocuments({
+        ...baseFilter,
+        status: "reviewed",
+      }),
+
+      // Shortlisted applications
+      Application.countDocuments({
+        ...baseFilter,
+        status: "shortlisted",
+      }),
+
+      // Rejected applications
+      Application.countDocuments({
+        ...baseFilter,
+        status: "rejected",
+      }),
+
     ]);
 
-    //  Calculate pagination details
+    // Calculate pagination details
     const totalPages = Math.ceil(total / limit);
 
+    // Return successful response
     return NextResponse.json(
       {
         success: true,
         message: "Applications retrieved successfully",
+
         applications,
 
+        // Application pagination
         pagination: {
           total,
           page,
@@ -150,6 +203,15 @@ export async function GET(request: NextRequest) {
           totalPages,
           hasNextPage: page < totalPages,
           hasPreviousPage: page > 1 && total > 0,
+        },
+
+        // Candidate application statistics
+        statistics: {
+          total: totalApplications,
+          pending: pendingCount,
+          reviewed: reviewedCount,
+          shortlisted: shortlistedCount,
+          rejected: rejectedCount,
         },
       },
       {
@@ -161,7 +223,10 @@ export async function GET(request: NextRequest) {
     );
 
   } catch (error) {
-    console.error("Get Candidate Applications Error:", error);
+    console.error(
+      "Get Candidate Applications Error:",
+      error
+    );
 
     return NextResponse.json(
       {

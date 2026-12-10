@@ -1,4 +1,3 @@
-
 import api from "@/lib/axios";
 
 import type {
@@ -6,6 +5,8 @@ import type {
   CreateJobResponse,
   CompanyJobsQuery,
   CompanyJobsResponse,
+  PublicJobsQuery,
+  PublicJobsResponse,
   UpdateJobInput,
   UpdateJobResponse,
   DeleteJobResponse,
@@ -19,9 +20,7 @@ export async function createJob(
   const response = await api.post<CreateJobResponse>(
     "/jobs",
     data,
-    {
-      signal,
-    }
+    { signal }
   );
 
   return response.data;
@@ -43,6 +42,22 @@ export async function getCompanyJobs(
   return response.data;
 }
 
+// Get Public Jobs API
+export async function getPublicJobs(
+  query: PublicJobsQuery,
+  signal?: AbortSignal
+): Promise<PublicJobsResponse> {
+  const response = await api.get<PublicJobsResponse>(
+    "/jobs",
+    {
+      params: query,
+      signal,
+    }
+  );
+
+  return response.data;
+}
+
 // Update Job API
 export async function updateJob(
   jobId: string,
@@ -52,9 +67,7 @@ export async function updateJob(
   const response = await api.patch<UpdateJobResponse>(
     `/jobs/${jobId}`,
     data,
-    {
-      signal,
-    }
+    { signal }
   );
 
   return response.data;
@@ -67,9 +80,7 @@ export async function deleteJob(
 ): Promise<DeleteJobResponse> {
   const response = await api.delete<DeleteJobResponse>(
     `/jobs/${jobId}`,
-    {
-      signal,
-    }
+    { signal }
   );
 
   return response.data;

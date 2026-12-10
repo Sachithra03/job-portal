@@ -86,3 +86,84 @@ export interface UpdateApplicationStatusResponse {
     message: string;
     application: UpdatedApplication;
 }
+
+// Submit Job Application API Response
+export interface SubmitApplicationResponse {
+    success: boolean;
+    message: string;
+
+    application: {
+        _id: string;
+        job: string;
+        candidate: string;
+        cvFileId: string;
+        cvFileName: string;
+        cvMimeType: string;
+        cvSize: number;
+        coverLetter?: string;
+        status: ApplicationStatus;
+        createdAt: string;
+        updatedAt: string;
+    };
+}
+
+// ========================================
+// CANDIDATE APPLICATION TYPES
+// ========================================
+
+// Candidate Company Details
+export interface CandidateApplicationCompany {
+    _id: string;
+    name?: string;
+    companyName?: string;
+}
+
+// Candidate Job Details
+export interface CandidateApplicationJob {
+    _id: string;
+    title: string;
+    location: string;
+    jobType: JobType;
+    status: "active" | "closed" | "deleted";
+    company: CandidateApplicationCompany | null;
+    salaryMin?: number;
+    salaryMax?: number;
+}
+
+// Candidate Application
+export interface CandidateApplication {
+    _id: string;
+    job: CandidateApplicationJob | null;
+    status: ApplicationStatus;
+    coverLetter?: string;
+    cvFileName: string;
+    cvMimeType: string;
+    cvSize: number;
+    createdAt: string;
+    updatedAt: string;
+}
+
+// Candidate Application Statistics
+export interface CandidateApplicationStatistics {
+    total: number;
+    pending: number;
+    reviewed: number;
+    shortlisted: number;
+    rejected: number;
+}
+
+// Candidate Applications Query
+export interface MyApplicationsQuery {
+    status?: ApplicationStatus;
+    page?: number;
+    limit?: number;
+}
+
+// Candidate Applications API Response
+export interface MyApplicationsResponse {
+    success: boolean;
+    message: string;
+    applications: CandidateApplication[];
+    pagination: ApplicationPagination;
+    statistics: CandidateApplicationStatistics;
+}

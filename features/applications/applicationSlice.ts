@@ -12,36 +12,56 @@ import type {
     ApplicationPagination,
     UpdateApplicationStatusInput,
     UpdatedApplication,
+    CandidateApplication,
+    CandidateApplicationStatistics,
+    MyApplicationsQuery,
+    MyApplicationsResponse,
 } from "@/types/application";
 
 import {
     getCompanyApplicants as getCompanyApplicantsRequest,
     updateApplicationStatus as updateApplicationStatusRequest,
+    getMyApplications as getMyApplicationsRequest,
 } from "@/services/applications.service";
 
 // Applications State Structure
 interface ApplicationsState {
+
+    // Company Applications
     applications: CompanyApplication[];
 
-    // Fetch Applicants State
     fetchStatus: "idle" | "loading" | "succeeded" | "failed";
 
-    // Update Application Status
     updateStatus: "idle" | "loading" | "succeeded" | "failed";
 
-    // Currently Updating Application
     updatingApplicationId: string | null;
 
-    // Pagination
     pagination: ApplicationPagination | null;
 
-    // Error Handling
     fetchError: string | null;
     updateError: string | null;
+
+    // Candidate Applications
+    myApplications: CandidateApplication[];
+
+    myApplicationsFetchStatus:
+        | "idle"
+        | "loading"
+        | "succeeded"
+        | "failed";
+
+    myApplicationsFetchError: string | null;
+
+    myApplicationsPagination: ApplicationPagination | null;
+
+    myApplicationsStatistics:
+        CandidateApplicationStatistics | null;
 }
 
 // Initial State
 const initialState: ApplicationsState = {
+
+    // Company
     applications: [],
 
     fetchStatus: "idle",
@@ -53,9 +73,22 @@ const initialState: ApplicationsState = {
 
     fetchError: null,
     updateError: null,
+
+    // Candidate
+    myApplications: [],
+
+    myApplicationsFetchStatus: "idle",
+
+    myApplicationsFetchError: null,
+
+    myApplicationsPagination: null,
+
+    myApplicationsStatistics: null,
 };
 
-// FETCH COMPANY APPLICANTS ASYNC THUNK
+// ========================================
+// FETCH COMPANY APPLICANTS
+// ========================================
 
 export const fetchCompanyApplicants = createAsyncThunk<
     CompanyApplicantsResponse,
@@ -66,12 +99,10 @@ export const fetchCompanyApplicants = createAsyncThunk<
 
     async (query, { rejectWithValue, signal }) => {
         try {
-            const response = await getCompanyApplicantsRequest(
+            return await getCompanyApplicantsRequest(
                 query,
                 signal
             );
-
-            return response;
 
         } catch (error: unknown) {
 
@@ -89,7 +120,9 @@ export const fetchCompanyApplicants = createAsyncThunk<
     }
 );
 
-// UPDATE APPLICATION STATUS ASYNC THUNK
+// ========================================
+// UPDATE APPLICATION STATUS
+// ========================================
 
 export const updateApplicationStatus = createAsyncThunk<
     UpdatedApplication,
@@ -130,7 +163,45 @@ export const updateApplicationStatus = createAsyncThunk<
     }
 );
 
+// ========================================
+// FETCH CANDIDATE APPLICATIONS
+// ========================================
+
+export const fetchMyApplications = createAsyncThunk<
+    MyApplicationsResponse,
+    MyApplicationsQuery,
+    { rejectValue: string }
+>(
+    "applications/fetchMyApplications",
+
+    async (query, { rejectWithValue, signal }) => {
+        try {
+            const response = await getMyApplicationsRequest(
+                query,
+                signal
+            );
+
+            return response;
+
+        } catch (error: unknown) {
+
+            if (axios.isAxiosError<{ message?: string }>(error)) {
+                return rejectWithValue(
+                    error.response?.data?.message ??
+                    "Unable to retrieve your applications"
+                );
+            }
+
+            return rejectWithValue(
+                "Something went wrong while retrieving your applications"
+            );
+        }
+    }
+);
+
+// ========================================
 // APPLICATIONS SLICE
+// ========================================
 
 const applicationsSlice = createSlice({
     name: "applications",
@@ -138,29 +209,39 @@ const applicationsSlice = createSlice({
 
     reducers: {
 
-        // Reset Fetch Applicants Status
+        // Reset Company Fetch Status
         resetFetchApplicantsStatus: (state) => {
             state.fetchStatus = "idle";
             state.fetchError = null;
         },
 
-        // Reset Update Application Status
+        // Reset Update Status
         resetUpdateApplicationStatus: (state) => {
             state.updateStatus = "idle";
             state.updateError = null;
             state.updatingApplicationId = null;
         },
 
+        // Reset Candidate Fetch Status
+        resetMyApplicationsStatus: (state) => {
+            state.myApplicationsFetchStatus = "idle";
+            state.myApplicationsFetchError = null;
+        },
     },
 
     extraReducers: (builder) => {
 
-        // FETCH COMPANY APPLICANTS
+        // ====================================
+        // COMPANY APPLICATIONS
+        // ====================================
 
-        builder.addCase(fetchCompanyApplicants.pending, (state) => {
-            state.fetchStatus = "loading";
-            state.fetchError = null;
-        });
+        builder.addCase(
+            fetchCompanyApplicants.pending,
+            (state) => {
+                state.fetchStatus = "loading";
+                state.fetchError = null;
+            }
+        );
 
         builder.addCase(
             fetchCompanyApplicants.fulfilled,
@@ -191,7 +272,9 @@ const applicationsSlice = createSlice({
             }
         );
 
+        // ====================================
         // UPDATE APPLICATION STATUS
+        // ====================================
 
         builder.addCase(
             updateApplicationStatus.pending,
@@ -212,13 +295,10 @@ const applicationsSlice = createSlice({
 
                 const updatedApplication = action.payload;
 
-                // Find existing application
                 const application = state.applications.find(
                     (item) => item._id === updatedApplication._id
                 );
 
-                // Update only changed fields.
-                // Preserve populated job and candidate objects.
                 if (application) {
                     application.status = updatedApplication.status;
                     application.updatedAt = updatedApplication.updatedAt;
@@ -246,6 +326,50 @@ const applicationsSlice = createSlice({
             }
         );
 
+        // ====================================
+        // CANDIDATE APPLICATIONS
+        // ====================================
+
+        builder.addCase(
+            fetchMyApplications.pending,
+            (state) => {
+                state.myApplicationsFetchStatus = "loading";
+                state.myApplicationsFetchError = null;
+            }
+        );
+
+        builder.addCase(
+            fetchMyApplications.fulfilled,
+            (state, action) => {
+                state.myApplicationsFetchStatus = "succeeded";
+
+                state.myApplications = action.payload.applications;
+
+                state.myApplicationsPagination =
+                    action.payload.pagination;
+
+                state.myApplicationsStatistics =
+                    action.payload.statistics;
+            }
+        );
+
+        builder.addCase(
+            fetchMyApplications.rejected,
+            (state, action) => {
+
+                if (action.meta.aborted) {
+                    state.myApplicationsFetchStatus = "idle";
+                    return;
+                }
+
+                state.myApplicationsFetchStatus = "failed";
+
+                state.myApplicationsFetchError =
+                    action.payload ??
+                    action.error.message ??
+                    "Unable to retrieve your applications";
+            }
+        );
     },
 });
 
@@ -253,6 +377,7 @@ const applicationsSlice = createSlice({
 export const {
     resetFetchApplicantsStatus,
     resetUpdateApplicationStatus,
+    resetMyApplicationsStatus,
 } = applicationsSlice.actions;
 
 // Export Reducer
