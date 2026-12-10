@@ -11,8 +11,13 @@ import type {
   RegisterErrorResponse,
   RegisterInput,
   RegisterResponse,
+  UpdateCandidateProfileInput,
+  UpdateCandidateProfileResponse,
 } from "@/types/auth";
-import { registerUserRequest } from "@/services/auth.service";
+import {
+  registerUserRequest,
+  updateCandidateProfileRequest,
+} from "@/services/auth.service";
 
 // Authentication status
 export type AuthStatus =
@@ -28,6 +33,8 @@ interface AuthState {
   status: AuthStatus;
   registrationStatus: "idle" | "loading" | "succeeded" | "failed";
   registrationError: string | null;
+  profileUpdateStatus: "idle" | "loading" | "succeeded" | "failed";
+  profileUpdateError: string | null;
 }
 
 // Initial state
@@ -36,6 +43,8 @@ const initialState: AuthState = {
   status: "loading",
   registrationStatus: "idle",
   registrationError: null,
+  profileUpdateStatus: "idle",
+  profileUpdateError: null,
 };
 
 export const registerUser = createAsyncThunk<
@@ -64,6 +73,36 @@ export const registerUser = createAsyncThunk<
 
       return rejectWithValue(
         "Something went wrong while creating your account"
+      );
+    }
+  }
+);
+
+export const updateCandidateProfile = createAsyncThunk<
+  UpdateCandidateProfileResponse,
+  UpdateCandidateProfileInput,
+  { rejectValue: string }
+>(
+  "auth/updateCandidateProfile",
+  async (input, { rejectWithValue, signal }) => {
+    try {
+      return await updateCandidateProfileRequest(input, signal);
+    } catch (error: unknown) {
+      if (axios.isAxiosError<RegisterErrorResponse>(error)) {
+        const validationMessages = error.response?.data?.errors
+          ?.map((item) => item.message)
+          .filter(Boolean);
+
+        return rejectWithValue(
+          validationMessages?.length
+            ? validationMessages.join(" ")
+            : error.response?.data?.message ??
+                "Unable to update your profile"
+        );
+      }
+
+      return rejectWithValue(
+        "Something went wrong while updating your profile"
       );
     }
   }
@@ -98,6 +137,11 @@ const authSlice = createSlice({
       state.registrationStatus = "idle";
       state.registrationError = null;
     },
+
+    resetProfileUpdateStatus: (state) => {
+      state.profileUpdateStatus = "idle";
+      state.profileUpdateError = null;
+    },
   },
 
   extraReducers: (builder) => {
@@ -126,6 +170,31 @@ const authSlice = createSlice({
         action.error.message ??
         "Unable to create your account";
     });
+
+    builder.addCase(updateCandidateProfile.pending, (state) => {
+      state.profileUpdateStatus = "loading";
+      state.profileUpdateError = null;
+    });
+
+    builder.addCase(updateCandidateProfile.fulfilled, (state, action) => {
+      state.user = action.payload.user;
+      state.status = "authenticated";
+      state.profileUpdateStatus = "succeeded";
+      state.profileUpdateError = null;
+    });
+
+    builder.addCase(updateCandidateProfile.rejected, (state, action) => {
+      if (action.meta.aborted) {
+        state.profileUpdateStatus = "idle";
+        return;
+      }
+
+      state.profileUpdateStatus = "failed";
+      state.profileUpdateError =
+        action.payload ??
+        action.error.message ??
+        "Unable to update your profile";
+    });
   },
 });
 
@@ -136,6 +205,7 @@ export const {
   clearUser,
   setAuthError,
   resetRegistrationState,
+  resetProfileUpdateStatus,
 } = authSlice.actions;
 
 // Export reducer

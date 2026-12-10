@@ -30,3 +30,14 @@ export interface RegisterErrorResponse {
         message: string;
     }[];
 }
+
+export interface UpdateCandidateProfileInput {
+    name: string;
+    email: string;
+}
+
+export interface UpdateCandidateProfileResponse {
+    success: boolean;
+    message: string;
+    user: AuthUser;
+}
