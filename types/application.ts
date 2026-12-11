@@ -107,9 +107,11 @@ export interface SubmitApplicationResponse {
     };
 }
 
-// ========================================
-// CANDIDATE APPLICATION TYPES
-// ========================================
+export interface SubmitApplicationInput {
+    jobId: string;
+    cv: File;
+    coverLetter: string;
+}
 
 // Candidate Company Details
 export interface CandidateApplicationCompany {

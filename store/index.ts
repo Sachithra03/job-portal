@@ -2,6 +2,7 @@ import { configureStore } from "@reduxjs/toolkit";
 import authReducer from "@/features/auth/authSlice";
 import jobsReducer from "@/features/jobs/jobSlice";
 import applicationsReducer from "@/features/applications/applicationSlice";
+import dashboardReducer from "@/features/dashboard/dashboardSlice";
 
 //Create Redux Store
 export const makeStore = () => {
@@ -10,6 +11,7 @@ export const makeStore = () => {
             auth: authReducer,
             jobs: jobsReducer,
             applications: applicationsReducer,
+            dashboard: dashboardReducer,
         },
     });
 };

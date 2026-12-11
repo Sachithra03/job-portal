@@ -23,10 +23,32 @@ export interface RegisterInput {
     companyWebsite?: string;
 }
 
+export interface LoginInput {
+    email: string;
+    password: string;
+}
+
+export interface LoginResponse {
+    success: boolean;
+    message: string;
+    user: AuthUser;
+}
+
 export interface RegisterResponse {
     success: boolean;
     message: string;
     user: AuthUser;
+}
+
+export interface CurrentUserResponse {
+    success: boolean;
+    message: string;
+    user: AuthUser;
+}
+
+export interface LogoutResponse {
+    success: boolean;
+    message: string;
 }
 
 export interface RegisterErrorResponse {

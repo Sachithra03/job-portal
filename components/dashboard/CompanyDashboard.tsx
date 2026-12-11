@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 
 import Link from "next/link";
-import { isAxiosError } from "axios";
 
 import {
   BriefcaseBusiness,
@@ -29,9 +28,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 import StatsCard from "@/components/dashboard/StatsCard";
 
-import {
-  getCompanyDashboardData,
-} from "@/services/dashboard.service";
+import { fetchCompanyDashboard } from "@/features/dashboard/dashboardSlice";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
 
 import type {
   CompanyDashboardData,
@@ -70,60 +68,38 @@ const statusStyles: Record<ApplicationStatus, string> = {
 export default function CompanyDashboard({
   companyName,
 }: CompanyDashboardProps) {
-
-  const [state, setState] = useState<DashboardState>({
-    status: "loading",
-  });
+  const dispatch = useAppDispatch();
+  const {
+    data: dashboardData,
+    status: dashboardStatus,
+    error: dashboardError,
+  } = useAppSelector((state) => state.dashboard);
 
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const state: DashboardState =
+    dashboardStatus === "failed"
+      ? {
+          status: "error",
+          message: dashboardError ?? "Unable to load dashboard data",
+        }
+      : dashboardStatus === "succeeded" && dashboardData
+        ? { status: "success", data: dashboardData }
+        : { status: "loading" };
 
   // Load dashboard data
   useEffect(() => {
 
-    const controller = new AbortController();
-
-    async function loadDashboard() {
-      try {
-        const data = await getCompanyDashboardData(
-          controller.signal
-        );
-
-        if (!controller.signal.aborted) {
-          setState({
-            status: "success",
-            data,
-          });
-        }
-
-      } catch (error) {
-
-        if (controller.signal.aborted) {
-          return;
-        }
-
-        const message = isAxiosError(error)
-          ? error.response?.data?.message ||
-            "Unable to load dashboard data"
-          : "Something went wrong";
-
-        setState({
-          status: "error",
-          message,
-        });
-      }
-    }
-
-    void loadDashboard();
+    const request = dispatch(fetchCompanyDashboard());
 
     return () => {
-      controller.abort();
+      request.abort();
     };
 
-  }, [refreshKey]);
+  }, [dispatch, refreshKey]);
 
   // Reload dashboard
   function handleRefresh() {
-    setState({ status: "loading" });
     setRefreshKey((previous) => previous + 1);
   }
 

@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
@@ -136,7 +135,6 @@ export async function POST(request: Request) {
       companyWebsite,
     } = validation.data;
 
-    //  Connect to MongoDB
     await connectDB();
 
     // Check existing user

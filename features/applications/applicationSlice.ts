@@ -16,12 +16,15 @@ import type {
     CandidateApplicationStatistics,
     MyApplicationsQuery,
     MyApplicationsResponse,
+    SubmitApplicationInput,
+    SubmitApplicationResponse,
 } from "@/types/application";
 
 import {
     getCompanyApplicants as getCompanyApplicantsRequest,
     updateApplicationStatus as updateApplicationStatusRequest,
     getMyApplications as getMyApplicationsRequest,
+    submitJobApplication as submitJobApplicationRequest,
 } from "@/services/applications.service";
 
 // Applications State Structure
@@ -56,6 +59,11 @@ interface ApplicationsState {
 
     myApplicationsStatistics:
         CandidateApplicationStatistics | null;
+
+    submitStatus: "idle" | "loading" | "succeeded" | "failed";
+
+    submitError: string | null;
+    submitMessage: string | null;
 }
 
 // Initial State
@@ -84,11 +92,54 @@ const initialState: ApplicationsState = {
     myApplicationsPagination: null,
 
     myApplicationsStatistics: null,
+
+    submitStatus: "idle",
+
+    submitError: null,
+    submitMessage: null,
 };
 
-// ========================================
+// SUBMIT CANDIDATE APPLICATION
+
+export const submitJobApplication = createAsyncThunk<
+    SubmitApplicationResponse,
+    SubmitApplicationInput,
+    { rejectValue: string }
+>(
+    "applications/submitJobApplication",
+
+    async ({ jobId, cv, coverLetter }, { rejectWithValue, signal }) => {
+        try {
+            const response = await submitJobApplicationRequest(
+                jobId,
+                cv,
+                coverLetter,
+                signal
+            );
+
+            if (!response.success) {
+                return rejectWithValue(
+                    response.message || "Unable to submit your application"
+                );
+            }
+
+            return response;
+        } catch (error: unknown) {
+            if (axios.isAxiosError<{ message?: string }>(error)) {
+                return rejectWithValue(
+                    error.response?.data?.message ??
+                    "Unable to submit your application"
+                );
+            }
+
+            return rejectWithValue(
+                "Something went wrong while submitting your application"
+            );
+        }
+    }
+);
+
 // FETCH COMPANY APPLICANTS
-// ========================================
 
 export const fetchCompanyApplicants = createAsyncThunk<
     CompanyApplicantsResponse,
@@ -120,9 +171,7 @@ export const fetchCompanyApplicants = createAsyncThunk<
     }
 );
 
-// ========================================
 // UPDATE APPLICATION STATUS
-// ========================================
 
 export const updateApplicationStatus = createAsyncThunk<
     UpdatedApplication,
@@ -163,9 +212,7 @@ export const updateApplicationStatus = createAsyncThunk<
     }
 );
 
-// ========================================
 // FETCH CANDIDATE APPLICATIONS
-// ========================================
 
 export const fetchMyApplications = createAsyncThunk<
     MyApplicationsResponse,
@@ -199,9 +246,7 @@ export const fetchMyApplications = createAsyncThunk<
     }
 );
 
-// ========================================
 // APPLICATIONS SLICE
-// ========================================
 
 const applicationsSlice = createSlice({
     name: "applications",
@@ -227,13 +272,53 @@ const applicationsSlice = createSlice({
             state.myApplicationsFetchStatus = "idle";
             state.myApplicationsFetchError = null;
         },
+
+        resetSubmitApplicationState: (state) => {
+            state.submitStatus = "idle";
+            state.submitError = null;
+            state.submitMessage = null;
+        },
     },
 
     extraReducers: (builder) => {
 
-        // ====================================
+        // CANDIDATE APPLICATION SUBMISSION
+
+        builder.addCase(
+            submitJobApplication.pending,
+            (state) => {
+                state.submitStatus = "loading";
+                state.submitError = null;
+                state.submitMessage = null;
+            }
+        );
+
+        builder.addCase(
+            submitJobApplication.fulfilled,
+            (state, action) => {
+                state.submitStatus = "succeeded";
+                state.submitError = null;
+                state.submitMessage = action.payload.message;
+            }
+        );
+
+        builder.addCase(
+            submitJobApplication.rejected,
+            (state, action) => {
+                if (action.meta.aborted) {
+                    state.submitStatus = "idle";
+                    return;
+                }
+
+                state.submitStatus = "failed";
+                state.submitError =
+                    action.payload ??
+                    action.error.message ??
+                    "Unable to submit your application";
+            }
+        );
+
         // COMPANY APPLICATIONS
-        // ====================================
 
         builder.addCase(
             fetchCompanyApplicants.pending,
@@ -272,9 +357,7 @@ const applicationsSlice = createSlice({
             }
         );
 
-        // ====================================
         // UPDATE APPLICATION STATUS
-        // ====================================
 
         builder.addCase(
             updateApplicationStatus.pending,
@@ -326,9 +409,7 @@ const applicationsSlice = createSlice({
             }
         );
 
-        // ====================================
         // CANDIDATE APPLICATIONS
-        // ====================================
 
         builder.addCase(
             fetchMyApplications.pending,
@@ -378,6 +459,7 @@ export const {
     resetFetchApplicantsStatus,
     resetUpdateApplicationStatus,
     resetMyApplicationsStatus,
+    resetSubmitApplicationState,
 } = applicationsSlice.actions;
 
 // Export Reducer

@@ -1,45 +1,35 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-import api from "@/lib/axios";
-import { useAppDispatch } from "@/store/hooks";
-import { clearUser } from "@/features/auth/authSlice";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import {
+  logoutUser,
+  resetLogoutState,
+} from "@/features/auth/authSlice";
 
 import { Button } from "@/components/ui/button";
 
 export default function LogoutButton() {
   const dispatch = useAppDispatch();
   const router = useRouter();
-
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { logoutStatus, logoutError } = useAppSelector(
+    (state) => state.auth
+  );
 
   const handleLogout = async () => {
-    try {
-      setIsLoading(true);
-      setError(null);
+    dispatch(resetLogoutState());
 
-      //  Call Logout API
-      await api.post("/auth/logout");
+    const result = await dispatch(logoutUser());
 
-      //  Clear Redux authentication state
-      dispatch(clearUser());
-
+    if (logoutUser.fulfilled.match(result)) {
       //  Redirect to Login page
       router.replace("/login");
       router.refresh();
-
-    } catch (error) {
-      console.error("Logout failed:", error);
-
-      setError("Logout failed. Please try again.");
-
-    } finally {
-      setIsLoading(false);
     }
   };
+
+  const isLoading = logoutStatus === "loading";
 
   return (
     <div className="space-y-2">
@@ -52,9 +42,9 @@ export default function LogoutButton() {
         {isLoading ? "Logging out..." : "Logout"}
       </Button>
 
-      {error && (
+      {logoutError && (
         <p className="text-sm text-red-500" role="alert">
-          {error}
+          {logoutError}
         </p>
       )}
     </div>

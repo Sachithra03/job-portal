@@ -3,56 +3,37 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import axios from "axios";
 
-import api from "@/lib/axios";
-import type { AuthUser } from "@/types/auth";
-
-import { useAppDispatch } from "@/store/hooks";
-import { setUser } from "@/features/auth/authSlice";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import {
+  loginUser,
+  resetLoginState,
+} from "@/features/auth/authSlice";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
-interface LoginResponse {
-  success: boolean;
-  message: string;
-  user: AuthUser;
-}
-
 export default function LoginForm() {
   const router = useRouter();
   const dispatch = useAppDispatch();
+  const { loginStatus, loginError } = useAppSelector(
+    (state) => state.auth
+  );
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
 
   async function handleSubmit(
     event: FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
 
-    setIsLoading(true);
-    setError("");
+    dispatch(resetLoginState());
 
-    try {
-      // Call Login API
-      const response = await api.post<LoginResponse>(
-        "/auth/login",
-        {
-          email,
-          password,
-        }
-      );
+    const result = await dispatch(loginUser({ email, password }));
 
-      //  Get authenticated user
-      const user = response.data.user;
-
-      // Update Redux Store
-      dispatch(setUser(user));
+    if (loginUser.fulfilled.match(result)) {
+      const user = result.payload.user;
 
       //  Redirect according to user role
       if (user.role === "candidate") {
@@ -60,21 +41,10 @@ export default function LoginForm() {
       } else {
         router.replace("/company/dashboard");
       }
-
-    } catch (err: unknown) {
-      if (axios.isAxiosError<{ message?: string }>(err)) {
-        setError(
-          err.response?.data?.message ??
-          "Unable to connect to the server"
-        );
-      } else {
-        setError("Something went wrong. Please try again.");
-      }
-
-    } finally {
-      setIsLoading(false);
     }
   }
+
+  const isLoading = loginStatus === "loading";
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
@@ -124,9 +94,9 @@ export default function LoginForm() {
             />
           </div>
 
-          {error && (
+          {loginError && (
             <p className="text-sm text-red-500" role="alert">
-              {error}
+              {loginError}
             </p>
           )}
 

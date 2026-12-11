@@ -2,8 +2,6 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 
-import axios from "axios";
-
 import {
     Search,
     MapPin,
@@ -44,13 +42,14 @@ import {
 } from "@/features/jobs/jobSlice";
 
 import {
+    submitJobApplication,
+    resetSubmitApplicationState,
+} from "@/features/applications/applicationSlice";
+
+import {
     useAppDispatch,
     useAppSelector,
 } from "@/store/hooks";
-
-import {
-    submitJobApplication,
-} from "@/services/applications.service";
 
 import type {
     JobType,
@@ -143,6 +142,12 @@ export default function CandidateJobsPage() {
         publicPagination,
     } = useAppSelector((state) => state.jobs);
 
+    const {
+        submitStatus,
+        submitError,
+        submitMessage,
+    } = useAppSelector((state) => state.applications);
+
     // Search State
     const [search, setSearch] = useState("");
     const [location, setLocation] = useState("");
@@ -184,9 +189,6 @@ export default function CandidateJobsPage() {
         useState<string | null>(null);
 
     const [applyError, setApplyError] =
-        useState<string | null>(null);
-
-    const [applySuccess, setApplySuccess] =
         useState<string | null>(null);
 
     // Fetch Public Jobs
@@ -326,7 +328,7 @@ export default function CandidateJobsPage() {
         setCoverLetter("");
 
         setApplyError(null);
-        setApplySuccess(null);
+        dispatch(resetSubmitApplicationState());
     }
 
     // Submit Application
@@ -340,54 +342,21 @@ export default function CandidateJobsPage() {
         setApplyingJobId(jobId);
 
         setApplyError(null);
-        setApplySuccess(null);
-
-        try {
-
-            const response = await submitJobApplication(
+        const result = await dispatch(
+            submitJobApplication({
                 jobId,
-                cvFile,
-                coverLetter
-            );
+                cv: cvFile,
+                coverLetter,
+            })
+        );
 
-            if (!response.success) {
-                throw new Error(response.message);
-            }
-
-            setApplySuccess(
-                response.message ||
-                "Application submitted successfully."
-            );
-
+        if (submitJobApplication.fulfilled.match(result)) {
             setSelectedJobId(null);
             setCvFile(null);
             setCoverLetter("");
-
-        } catch (error: unknown) {
-
-            if (axios.isAxiosError<{ message?: string }>(error)) {
-
-                setApplyError(
-                    error.response?.data?.message ??
-                    "Unable to submit your application."
-                );
-
-            } else if (error instanceof Error) {
-
-                setApplyError(error.message);
-
-            } else {
-
-                setApplyError(
-                    "Something went wrong while submitting your application."
-                );
-            }
-
-        } finally {
-
-            setApplyingJobId(null);
-
         }
+
+        setApplyingJobId(null);
     }
 
     // Refresh Jobs
@@ -401,6 +370,8 @@ export default function CandidateJobsPage() {
     const isLoading =
         publicFetchStatus === "idle" ||
         publicFetchStatus === "loading";
+
+    const isSubmitting = submitStatus === "loading";
 
     // Pagination
     const currentPage = query.page ?? 1;
@@ -436,12 +407,12 @@ export default function CandidateJobsPage() {
             </div>
 
             {/* Application Success Message */}
-            {applySuccess && (
+            {submitMessage && (
                 <div
                     className="rounded-lg border border-green-200 bg-green-500/10 p-3 text-sm text-green-700 dark:text-green-400"
                     role="status"
                 >
-                    {applySuccess}
+                    {submitMessage}
                 </div>
             )}
 
@@ -976,7 +947,8 @@ export default function CandidateJobsPage() {
                                                         handleOpenApplication(job._id)
                                                     }
                                                     disabled={
-                                                        applyingJobId !== null
+                                                        applyingJobId !== null ||
+                                                        isSubmitting
                                                     }
                                                 >
                                                     <FileText className="mr-2 h-4 w-4" />
@@ -1065,13 +1037,13 @@ export default function CandidateJobsPage() {
                                                     </div>
 
                                                     {/* Application Error */}
-                                                    {applyError && (
+                                                    {(applyError || submitError) && (
 
                                                         <p
                                                             className="text-sm text-destructive"
                                                             role="alert"
                                                         >
-                                                            {applyError}
+                                                            {applyError || submitError}
                                                         </p>
 
                                                     )}
@@ -1083,10 +1055,11 @@ export default function CandidateJobsPage() {
                                                             type="submit"
                                                             disabled={
                                                                 applyingJobId === job._id ||
+                                                                isSubmitting ||
                                                                 !cvFile
                                                             }
                                                         >
-                                                            {applyingJobId === job._id
+                                                            {applyingJobId === job._id || isSubmitting
                                                                 ? "Submitting..."
                                                                 : "Submit Application"}
                                                         </Button>
@@ -1102,6 +1075,7 @@ export default function CandidateJobsPage() {
                                                                 setCvFile(null);
                                                                 setCoverLetter("");
                                                                 setApplyError(null);
+                                                                dispatch(resetSubmitApplicationState());
                                                             }}
                                                         >
                                                             Cancel
