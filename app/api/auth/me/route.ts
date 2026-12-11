@@ -31,6 +31,60 @@ const updateCandidateProfileSchema = z
     message: "At least one profile field must be provided",
   });
 
+const updateCompanyProfileSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, "Contact person name must contain at least 2 characters")
+      .max(80, "Contact person name is too long")
+      .optional(),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email("Invalid email address")
+      .max(254, "Email is too long")
+      .optional(),
+    companyName: z
+      .string()
+      .trim()
+      .min(2, "Company name must contain at least 2 characters")
+      .max(120, "Company name is too long")
+      .optional(),
+    phone: z
+      .string()
+      .trim()
+      .max(30, "Phone number is too long")
+      .optional(),
+    location: z
+      .string()
+      .trim()
+      .max(120, "Location is too long")
+      .optional(),
+    companyDescription: z
+      .string()
+      .trim()
+      .max(2000, "Company description is too long")
+      .optional(),
+    companyWebsite: z.preprocess(
+      (value) =>
+        typeof value === "string" && value.trim() === ""
+          ? undefined
+          : value,
+      z
+        .string()
+        .trim()
+        .max(2048, "Company website is too long")
+        .url("Enter a valid website URL")
+        .optional()
+    ),
+  })
+  .strict()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "At least one profile field must be provided",
+  });
+
 // Handle unauthenticated requests
 function unauthorizedResponse() {
   const response = NextResponse.json(
@@ -88,7 +142,9 @@ export async function GET() {
     // Find authenticated user
     const user = await User.findById(
       session.userId
-    ).select("_id name email role companyName");
+    ).select(
+      "_id name email role companyName phone location companyDescription companyWebsite"
+    );
 
     if (!user) {
       return unauthorizedResponse();
@@ -107,6 +163,14 @@ export async function GET() {
       role: user.role,
       ...(user.companyName
         ? { companyName: user.companyName }
+        : {}),
+      ...(user.phone ? { phone: user.phone } : {}),
+      ...(user.location ? { location: user.location } : {}),
+      ...(user.companyDescription
+        ? { companyDescription: user.companyDescription }
+        : {}),
+      ...(user.companyWebsite
+        ? { companyWebsite: user.companyWebsite }
         : {}),
     };
 
@@ -156,16 +220,6 @@ export async function PATCH(request: Request) {
       return unauthorizedResponse();
     }
 
-    if (session.role !== "candidate") {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Only candidates can update this profile",
-        },
-        { status: 403 }
-      );
-    }
-
     let body: unknown;
 
     try {
@@ -180,7 +234,12 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const validation = updateCandidateProfileSchema.safeParse(body);
+    const profileSchema =
+      session.role === "company"
+        ? updateCompanyProfileSchema
+        : updateCandidateProfileSchema;
+
+    const validation = profileSchema.safeParse(body);
 
     if (!validation.success) {
       return NextResponse.json(
@@ -199,12 +258,12 @@ export async function PATCH(request: Request) {
     await connectDB();
 
     // Always update the user from the verified session, not a client ID.
-    const candidate = await User.findOne({
+    const account = await User.findOne({
       _id: session.userId,
-      role: "candidate",
+      role: session.role,
     }).select("_id");
 
-    if (!candidate) {
+    if (!account) {
       return unauthorizedResponse();
     }
 
@@ -228,14 +287,16 @@ export async function PATCH(request: Request) {
     const user = await User.findOneAndUpdate(
       {
         _id: session.userId,
-        role: "candidate",
+        role: session.role,
       },
       { $set: validation.data },
       {
         new: true,
         runValidators: true,
       }
-    ).select("_id name email role companyName");
+      ).select(
+        "_id name email role companyName phone location companyDescription companyWebsite"
+      );
 
     if (!user) {
       return unauthorizedResponse();
@@ -252,6 +313,14 @@ export async function PATCH(request: Request) {
           role: user.role,
           ...(user.companyName
             ? { companyName: user.companyName }
+            : {}),
+          ...(user.phone ? { phone: user.phone } : {}),
+          ...(user.location ? { location: user.location } : {}),
+          ...(user.companyDescription
+            ? { companyDescription: user.companyDescription }
+            : {}),
+          ...(user.companyWebsite
+            ? { companyWebsite: user.companyWebsite }
             : {}),
         },
       },

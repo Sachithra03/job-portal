@@ -39,6 +39,31 @@ const registerSchema = z
       .trim()
       .max(120)
       .optional(),
+
+    phone: z
+      .string()
+      .trim()
+      .max(30, "Phone number is too long")
+      .optional(),
+
+    location: z
+      .string()
+      .trim()
+      .max(120, "Location is too long")
+      .optional(),
+
+    companyWebsite: z.preprocess(
+      (value) =>
+        typeof value === "string" && value.trim() === ""
+          ? undefined
+          : value,
+      z
+        .string()
+        .trim()
+        .max(2048, "Website URL is too long")
+        .url("Enter a valid website URL")
+        .optional()
+    ),
   })
   .superRefine((data, ctx) => {
     if (data.role === "company" && !data.companyName) {
@@ -46,6 +71,22 @@ const registerSchema = z
         code: "custom",
         path: ["companyName"],
         message: "Company name is required",
+      });
+    }
+
+    if (data.role === "company" && !data.phone?.trim()) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["phone"],
+        message: "Phone number is required",
+      });
+    }
+
+    if (data.role === "company" && !data.location?.trim()) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["location"],
+        message: "Location is required",
       });
     }
   });
@@ -90,6 +131,9 @@ export async function POST(request: Request) {
       password,
       role,
       companyName,
+      phone,
+      location,
+      companyWebsite,
     } = validation.data;
 
     //  Connect to MongoDB
@@ -117,7 +161,14 @@ export async function POST(request: Request) {
       email,
       password: hashedPassword,
       role,
-      ...(role === "company" ? { companyName } : {}),
+      ...(role === "company"
+        ? {
+            companyName,
+            phone,
+            location,
+            ...(companyWebsite ? { companyWebsite } : {}),
+          }
+        : {}),
     });
 
     //  Generate JWT
@@ -134,6 +185,14 @@ export async function POST(request: Request) {
       role: user.role,
       ...(user.companyName
         ? { companyName: user.companyName }
+        : {}),
+      ...(user.phone ? { phone: user.phone } : {}),
+      ...(user.location ? { location: user.location } : {}),
+      ...(user.companyDescription
+        ? { companyDescription: user.companyDescription }
+        : {}),
+      ...(user.companyWebsite
+        ? { companyWebsite: user.companyWebsite }
         : {}),
     };
 

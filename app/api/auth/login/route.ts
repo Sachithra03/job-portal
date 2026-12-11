@@ -108,6 +108,14 @@ export async function POST(request: Request) {
       ...(user.companyName
         ? { companyName: user.companyName }
         : {}),
+      ...(user.phone ? { phone: user.phone } : {}),
+      ...(user.location ? { location: user.location } : {}),
+      ...(user.companyDescription
+        ? { companyDescription: user.companyDescription }
+        : {}),
+      ...(user.companyWebsite
+        ? { companyWebsite: user.companyWebsite }
+        : {}),
     };
 
     //  Create response

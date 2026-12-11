@@ -10,6 +10,7 @@ import {
     RefreshCw,
     Users,
     Search,
+    Eye,
 } from "lucide-react";
 
 import {
@@ -43,6 +44,14 @@ import {
 } from "@/components/ui/table";
 
 import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
+
+import {
     fetchCompanyApplicants,
     updateApplicationStatus,
 } from "@/features/applications/applicationSlice";
@@ -54,6 +63,7 @@ import {
 
 import type {
     ApplicationStatus,
+    CompanyApplication,
 } from "@/types/application";
 
 // Constants
@@ -141,6 +151,10 @@ export default function CompanyApplicationsPage() {
         useState<string | null>(null);
 
     const [searchTerm, setSearchTerm] = useState("");
+
+    // Selected application for details dialog
+    const [selectedApplication, setSelectedApplication] =
+        useState<CompanyApplication | null>(null);
 
     // Fetch Company Applicants
     useEffect(() => {
@@ -259,76 +273,76 @@ export default function CompanyApplicationsPage() {
 
             {/* Status Filter */}
             <Card>
-                    <CardContent className="pt-6">
+                <CardContent className="pt-6">
 
-                        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 
-                            <div>
-                                <p className="text-sm font-medium">
-                                    Filter Applications
-                                </p>
+                        <div>
+                            <p className="text-sm font-medium">
+                                Filter Applications
+                            </p>
 
-                                <p className="text-xs text-muted-foreground">
-                                    Search candidates and filter by application status.
-                                </p>
+                            <p className="text-xs text-muted-foreground">
+                                Search candidates and filter by application status.
+                            </p>
+                        </div>
+
+                        <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+
+                            {/* Search Input */}
+                            <div className="relative w-full sm:w-[280px]">
+
+                                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+                                <Input
+                                    type="search"
+                                    placeholder="Search candidate or job..."
+                                    value={searchTerm}
+                                    onChange={(event) => {
+                                        setSearchTerm(event.target.value);
+                                        setPage(1);
+                                        setSuccessMessage(null);
+                                    }}
+                                    className="pl-9"
+                                    aria-label="Search applications"
+                                />
+
                             </div>
 
-                            <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+                            {/* Status Filter */}
+                            <Select
+                                value={statusFilter}
+                                onValueChange={handleStatusFilterChange}
+                            >
 
-                                {/* Search Input */}
-                                <div className="relative w-full sm:w-[280px]">
+                                <SelectTrigger className="w-full sm:w-[190px]">
+                                    <SelectValue placeholder="Filter by status" />
+                                </SelectTrigger>
 
-                                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                                <SelectContent>
 
-                                    <Input
-                                        type="search"
-                                        placeholder="Search candidate or job..."
-                                        value={searchTerm}
-                                        onChange={(event) => {
-                                            setSearchTerm(event.target.value);
-                                            setPage(1);
-                                            setSuccessMessage(null);
-                                        }}
-                                        className="pl-9"
-                                        aria-label="Search applications"
-                                    />
+                                    <SelectItem value="all">
+                                        All Status
+                                    </SelectItem>
 
-                                </div>
-
-                                {/* Status Filter */}
-                                <Select
-                                    value={statusFilter}
-                                    onValueChange={handleStatusFilterChange}
-                                >
-
-                                    <SelectTrigger className="w-full sm:w-[190px]">
-                                        <SelectValue placeholder="Filter by status" />
-                                    </SelectTrigger>
-
-                                    <SelectContent>
-
-                                        <SelectItem value="all">
-                                            All Status
+                                    {applicationStatuses.map((status) => (
+                                        <SelectItem
+                                            key={status.value}
+                                            value={status.value}
+                                        >
+                                            {status.label}
                                         </SelectItem>
+                                    ))}
 
-                                        {applicationStatuses.map((status) => (
-                                            <SelectItem
-                                                key={status.value}
-                                                value={status.value}
-                                            >
-                                                {status.label}
-                                            </SelectItem>
-                                        ))}
+                                </SelectContent>
 
-                                    </SelectContent>
-
-                                </Select>
-
-                            </div>
+                            </Select>
 
                         </div>
 
-                    </CardContent>
+                    </div>
+
+                </CardContent>
 
             </Card>
 
@@ -479,7 +493,20 @@ export default function CompanyApplicationsPage() {
 
                                         {applications.map((application) => (
 
-                                            <TableRow key={application._id}>
+                                            <TableRow
+                                                key={application._id}
+                                                className="cursor-pointer"
+                                                tabIndex={0}
+                                                onClick={() => setSelectedApplication(application)}
+                                                onKeyDown={(event) => {
+                                                    if (event.target !== event.currentTarget) return;
+
+                                                    if (event.key === "Enter" || event.key === " ") {
+                                                        event.preventDefault();
+                                                        setSelectedApplication(application);
+                                                    }
+                                                }}
+                                            >
 
                                                 {/* Candidate */}
                                                 <TableCell>
@@ -525,7 +552,7 @@ export default function CompanyApplicationsPage() {
                                                 </TableCell>
 
                                                 {/* Application Status */}
-                                                <TableCell>
+                                                <TableCell onClick={(event) => event.stopPropagation()}>
 
                                                     <div className="min-w-[140px] space-y-2">
 
@@ -573,7 +600,7 @@ export default function CompanyApplicationsPage() {
                                                 </TableCell>
 
                                                 {/* Download CV */}
-                                                <TableCell>
+                                                <TableCell onClick={(event) => event.stopPropagation()}>
 
                                                     <a
                                                         href={`/api/applications/${application._id}/cv`}
@@ -594,6 +621,185 @@ export default function CompanyApplicationsPage() {
                                     </TableBody>
 
                                 </Table>
+
+
+                                {/* Candidate Application Details Dialog */}
+                                <Dialog
+                                    open={selectedApplication !== null}
+                                    onOpenChange={(open) => {
+                                        if (!open) {
+                                            setSelectedApplication(null);
+                                        }
+                                    }}
+                                >
+                                    <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+
+                                        {selectedApplication && (
+                                            <>
+                                                <DialogHeader>
+                                                    <DialogTitle>
+                                                        Candidate Application Details
+                                                    </DialogTitle>
+
+                                                    <DialogDescription>
+                                                        View candidate information and submitted documents.
+                                                    </DialogDescription>
+                                                </DialogHeader>
+
+                                                {/* Candidate Information */}
+                                                <div className="space-y-3 rounded-lg border p-4">
+
+                                                    <h3 className="font-semibold">
+                                                        Candidate Information
+                                                    </h3>
+
+                                                    <div>
+                                                        <p className="text-sm text-muted-foreground">
+                                                            Full Name
+                                                        </p>
+                                                        <p className="font-medium">
+                                                            {selectedApplication.candidate?.name || "Unknown Candidate"}
+                                                        </p>
+                                                    </div>
+
+                                                    <div>
+                                                        <p className="text-sm text-muted-foreground">
+                                                            Email Address
+                                                        </p>
+                                                        <p className="font-medium break-all">
+                                                            {selectedApplication.candidate?.email || "Email unavailable"}
+                                                        </p>
+                                                    </div>
+
+                                                </div>
+
+                                                {/* Job Information */}
+                                                <div className="space-y-3 rounded-lg border p-4">
+
+                                                    <h3 className="font-semibold">
+                                                        Job Information
+                                                    </h3>
+
+                                                    <div>
+                                                        <p className="text-sm text-muted-foreground">
+                                                            Applied Job
+                                                        </p>
+                                                        <p className="font-medium">
+                                                            {selectedApplication.job?.title || "Unavailable Job"}
+                                                        </p>
+                                                    </div>
+
+                                                    <div>
+                                                        <p className="text-sm text-muted-foreground">
+                                                            Location
+                                                        </p>
+                                                        <p className="font-medium">
+                                                            {selectedApplication.job?.location || "Unavailable"}
+                                                        </p>
+                                                    </div>
+
+                                                    <div>
+                                                        <p className="text-sm text-muted-foreground">
+                                                            Applied Date
+                                                        </p>
+                                                        <p className="font-medium">
+                                                            {formatDate(selectedApplication.createdAt)}
+                                                        </p>
+                                                    </div>
+
+                                                    <div>
+                                                        <p className="text-sm text-muted-foreground">
+                                                            Application Status
+                                                        </p>
+
+                                                        <Badge
+                                                            variant="outline"
+                                                            className={statusStyles[selectedApplication.status]}
+                                                        >
+                                                            <span className="capitalize">
+                                                                {selectedApplication.status}
+                                                            </span>
+                                                        </Badge>
+                                                    </div>
+
+                                                </div>
+
+                                                {/* Cover Letter */}
+                                                <div className="space-y-3 rounded-lg border p-4">
+
+                                                    <h3 className="font-semibold">
+                                                        Cover Letter
+                                                    </h3>
+
+                                                    <div className="rounded-md bg-muted p-3 text-sm leading-6 whitespace-pre-wrap break-words">
+                                                        {selectedApplication.coverLetter?.trim()
+                                                            ? selectedApplication.coverLetter
+                                                            : "No cover letter provided."}
+                                                    </div>
+
+                                                </div>
+
+                                                {/* CV Information */}
+                                                <div className="space-y-3 rounded-lg border p-4">
+
+                                                    <h3 className="font-semibold">
+                                                        Candidate CV
+                                                    </h3>
+
+                                                    <div className="flex items-center gap-3">
+
+                                                        <Download className="h-8 w-8 text-muted-foreground" />
+
+                                                        <div className="min-w-0 flex-1">
+
+                                                            <p className="truncate text-sm font-medium">
+                                                                {selectedApplication.cvFileName}
+                                                            </p>
+
+                                                            <p className="text-xs text-muted-foreground">
+                                                                {selectedApplication.cvMimeType}
+                                                                {" · "}
+                                                                {selectedApplication.cvSize >= 1024 * 1024
+                                                                    ? `${(selectedApplication.cvSize / (1024 * 1024)).toFixed(2)} MB`
+                                                                    : `${(selectedApplication.cvSize / 1024).toFixed(1)} KB`}
+                                                            </p>
+
+                                                        </div>
+
+                                                    </div>
+
+                                                    <a
+                                                        href={`/api/applications/${selectedApplication._id}/cv`}
+                                                        download={selectedApplication.cvFileName}
+                                                        className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+                                                    >
+                                                        <Download className="h-4 w-4" />
+                                                        Download CV
+                                                    </a>
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        className="w-full"
+                                                        onClick={() => {
+                                                            window.open(
+                                                                `/api/applications/${selectedApplication._id}/cv?preview=true`,
+                                                                "_blank",
+                                                                "noopener,noreferrer"
+                                                            );
+                                                        }}
+                                                    >
+                                                        <Eye className="mr-2 h-4 w-4" />
+                                                        Preview CV
+                                                    </Button>
+
+                                                </div>
+
+                                            </>
+                                        )}
+
+                                    </DialogContent>
+                                </Dialog>
+
 
                                 {/* Pagination */}
                                 <div className="mt-5 flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">

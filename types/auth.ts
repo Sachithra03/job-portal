@@ -6,6 +6,10 @@ export interface AuthUser{
     email: string;
     role: UserRole;
     companyName?: string;
+    phone?: string;
+    location?: string;
+    companyDescription?: string;
+    companyWebsite?: string;
 }
 
 export interface RegisterInput {
@@ -14,6 +18,9 @@ export interface RegisterInput {
     password: string;
     role: UserRole;
     companyName?: string;
+    phone?: string;
+    location?: string;
+    companyWebsite?: string;
 }
 
 export interface RegisterResponse {
@@ -34,6 +41,11 @@ export interface RegisterErrorResponse {
 export interface UpdateCandidateProfileInput {
     name: string;
     email: string;
+    companyName?: string;
+    phone?: string;
+    location?: string;
+    companyDescription?: string;
+    companyWebsite?: string;
 }
 
 export interface UpdateCandidateProfileResponse {

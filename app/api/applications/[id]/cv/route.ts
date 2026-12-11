@@ -162,14 +162,16 @@ export async function GET(
       .replace(/[^a-zA-Z0-9._-]/g, "_")
       .slice(0, 150) || "CV.pdf";
 
-    //  Return downloadable PDF file
+    //  Return downloadable PDF file and preview
     return new Response(pdfBytes, {
       status: 200,
       headers: {
         "Content-Type": "application/pdf",
 
         "Content-Disposition":
-          `attachment; filename="${safeFileName}"`,
+          `${request.nextUrl.searchParams.get("preview") === "true"
+            ? "inline"
+            : "attachment"}; filename="${safeFileName}"`,
 
         "Content-Length":
           pdfBytes.byteLength.toString(),

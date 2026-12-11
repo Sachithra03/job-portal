@@ -47,6 +47,23 @@ const registerSchema = z
       .trim()
       .max(120, "Company name is too long")
       .optional(),
+    phone: z
+      .string()
+      .trim()
+      .max(30, "Phone number is too long")
+      .optional(),
+    location: z
+      .string()
+      .trim()
+      .max(120, "Location is too long")
+      .optional(),
+    companyWebsite: z.preprocess(
+      (value) =>
+        typeof value === "string" && value.trim() === ""
+          ? undefined
+          : value,
+      z.string().trim().max(2048, "Website URL is too long").url("Enter a valid website URL").optional()
+    ),
   })
   .superRefine((values, context) => {
     if (values.password !== values.confirmPassword) {
@@ -64,10 +81,40 @@ const registerSchema = z
         message: "Company name is required",
       });
     }
+
+    if (values.role === "company" && !values.phone?.trim()) {
+      context.addIssue({
+        code: "custom",
+        path: ["phone"],
+        message: "Phone number is required",
+      });
+    }
+
+    if (values.role === "company" && !values.location?.trim()) {
+      context.addIssue({
+        code: "custom",
+        path: ["location"],
+        message: "Location is required",
+      });
+    }
   });
 
 type RegisterFormValues = z.infer<typeof registerSchema>;
 type FieldErrors = Partial<Record<keyof RegisterFormValues, string>>;
+
+function getEmptyFormValues(role: UserRole): RegisterFormValues {
+  return {
+    name: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+    role,
+    companyName: "",
+    phone: "",
+    location: "",
+    companyWebsite: "",
+  };
+}
 
 interface FieldErrorProps {
   id: string;
@@ -93,14 +140,9 @@ export default function RegisterForm() {
     (state) => state.auth
   );
 
-  const [formValues, setFormValues] = useState<RegisterFormValues>({
-    name: "",
-    email: "",
-    password: "",
-    confirmPassword: "",
-    role: "candidate",
-    companyName: "",
-  });
+  const [formValues, setFormValues] = useState<RegisterFormValues>(() =>
+    getEmptyFormValues("candidate")
+  );
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -135,15 +177,17 @@ export default function RegisterForm() {
   }
 
   function handleRoleChange(role: UserRole) {
-    updateField("role", role);
-
-    if (role === "candidate") {
-      setFieldErrors((previous) => {
-        const nextErrors = { ...previous };
-        delete nextErrors.companyName;
-        return nextErrors;
-      });
+    if (formValues.role === role) {
+      return;
     }
+
+    // A role switch starts a fresh form for the new account type.
+    setFormValues(getEmptyFormValues(role));
+    setFieldErrors({});
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+    setSuccessMessage("");
+    dispatch(resetRegistrationState());
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -177,7 +221,14 @@ export default function RegisterForm() {
       password: values.password,
       role: values.role,
       ...(values.role === "company" && values.companyName
-        ? { companyName: values.companyName }
+        ? {
+            companyName: values.companyName,
+            phone: values.phone,
+            location: values.location,
+            ...(values.companyWebsite
+              ? { companyWebsite: values.companyWebsite }
+              : {}),
+          }
         : {}),
     };
 
@@ -298,6 +349,85 @@ export default function RegisterForm() {
                 message={fieldErrors.companyName}
               />
             </div>
+          )}
+
+          {formValues.role === "company" && (
+            <>
+              <div className="space-y-2">
+                <label htmlFor="phone" className="text-sm font-medium">
+                  Phone Number
+                </label>
+                <Input
+                  id="phone"
+                  type="tel"
+                  placeholder="Enter your phone number"
+                  value={formValues.phone ?? ""}
+                  onChange={(event) => updateField("phone", event.target.value)}
+                  autoComplete="tel"
+                  aria-invalid={Boolean(fieldErrors.phone)}
+                  aria-describedby={
+                    fieldErrors.phone ? "phone-error" : undefined
+                  }
+                  disabled={isLoading}
+                />
+                <FieldError id="phone-error" message={fieldErrors.phone} />
+              </div>
+
+              <div className="space-y-2">
+                <label htmlFor="location" className="text-sm font-medium">
+                  Location
+                </label>
+                <Input
+                  id="location"
+                  type="text"
+                  placeholder="Enter your company location"
+                  value={formValues.location ?? ""}
+                  onChange={(event) =>
+                    updateField("location", event.target.value)
+                  }
+                  autoComplete="street-address"
+                  aria-invalid={Boolean(fieldErrors.location)}
+                  aria-describedby={
+                    fieldErrors.location ? "location-error" : undefined
+                  }
+                  disabled={isLoading}
+                />
+                <FieldError
+                  id="location-error"
+                  message={fieldErrors.location}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label
+                  htmlFor="companyWebsite"
+                  className="text-sm font-medium"
+                >
+                  Company Website (Optional)
+                </label>
+                <Input
+                  id="companyWebsite"
+                  type="url"
+                  placeholder="https://example.com"
+                  value={formValues.companyWebsite ?? ""}
+                  onChange={(event) =>
+                    updateField("companyWebsite", event.target.value)
+                  }
+                  autoComplete="url"
+                  aria-invalid={Boolean(fieldErrors.companyWebsite)}
+                  aria-describedby={
+                    fieldErrors.companyWebsite
+                      ? "company-website-error"
+                      : undefined
+                  }
+                  disabled={isLoading}
+                />
+                <FieldError
+                  id="company-website-error"
+                  message={fieldErrors.companyWebsite}
+                />
+              </div>
+            </>
           )}
 
           <div className="space-y-2">

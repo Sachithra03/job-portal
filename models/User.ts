@@ -10,6 +10,10 @@ export interface IUser{
     password: string;
     role: UserRole;
     companyName?: string;
+    phone?: string;
+    location?: string;
+    companyDescription?: string;
+    companyWebsite?: string;
 }
 
 //User Schema
@@ -38,6 +42,22 @@ const userSchema = new Schema<IUser>(
             required: true,
         },
         companyName: {
+            type: String,
+            trim: true,
+        },
+        phone: {
+            type: String,
+            trim: true,
+        },
+        location: {
+            type: String,
+            trim: true,
+        },
+        companyDescription: {
+            type: String,
+            trim: true,
+        },
+        companyWebsite: {
             type: String,
             trim: true,
         },
