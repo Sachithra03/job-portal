@@ -731,7 +731,7 @@ export default function CompanyApplicationsPage() {
                                                         Cover Letter
                                                     </h3>
 
-                                                    <div className="rounded-md bg-muted p-3 text-sm leading-6 whitespace-pre-wrap break-words">
+                                                    <div className="rounded-md bg-muted p-3 text-sm leading-6 whitespace-pre-wrap wrap-break-word">
                                                         {selectedApplication.coverLetter?.trim()
                                                             ? selectedApplication.coverLetter
                                                             : "No cover letter provided."}
