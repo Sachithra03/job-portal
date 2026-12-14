@@ -49,10 +49,8 @@ interface JobsState {
   // Public Fetch Request ID
   publicFetchRequestId: string | null;
 
-  // Update Job State
   updateStatus: "idle" | "loading" | "succeeded" | "failed";
 
-  // Delete Job State
   deleteStatus: "idle" | "loading" | "succeeded" | "failed";
 
   // Company Pagination
