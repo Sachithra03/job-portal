@@ -285,7 +285,7 @@ export async function GET(request: NextRequest) {
         await connectDB();
 
 
-        // Build MongoDB filter
+        //  MongoDB filter
         const filter = {
             status: "active" as const,
 
@@ -347,8 +347,6 @@ export async function GET(request: NextRequest) {
 
         //  Pagination
         const skip = (page - 1) * limit;
-
-        // Fetch jobs and total count
 
         // Fetch jobs and total count
         const [jobs, total] = await Promise.all([
